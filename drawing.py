@@ -38,7 +38,8 @@ def _category_label(category: Any) -> str:
     return str(category)
 
 def draw_landmarks_on_image(
-    rgb_image: np.ndarray, detection_result: Any, *, flip_horizontal: bool = False
+    rgb_image: np.ndarray, detection_result: Any, *, flip_horizontal: bool = False,
+    left_hand_spread: float = None, right_hand_fingers: Sequence[bool] = None
 ) -> np.ndarray:
     """
     Works with MediaPipe Tasks HandLandmarkerResult:
@@ -47,6 +48,10 @@ def draw_landmarks_on_image(
 
     If flip_horizontal is True, the image is mirrored for display while landmark
     coordinates are horizontally flipped so annotations/text stay correctly oriented.
+    
+    Additional annotations:
+      - left_hand_spread: finger spread value for left hand
+      - right_hand_fingers: list of 5 booleans indicating which fingers are up for right hand
     """
     hand_landmarks_list = getattr(detection_result, "hand_landmarks", []) or []
     handedness_list = getattr(detection_result, "handedness", []) or []
@@ -79,6 +84,7 @@ def draw_landmarks_on_image(
         # Handedness label.
         handedness = handedness_list[idx] if idx < len(handedness_list) else None
         label = _category_label(handedness[0]) if handedness and len(handedness) else "Hand"
+        hand_label = label  # Store for use in annotations
 
         x_coords = [p[0] for p in pts]
         y_coords = [p[1] for p in pts]
@@ -95,5 +101,35 @@ def draw_landmarks_on_image(
             FONT_THICKNESS,
             cv2.LINE_AA,
         )
+        
+        # Add finger spread annotation for left hand
+        if hand_label == "Left" and left_hand_spread is not None:
+            spread_text = f"Spread: {left_hand_spread:.2f}"
+            cv2.putText(
+                annotated_image,
+                spread_text,
+                (text_x, max(0, text_y) + 25),
+                cv2.FONT_HERSHEY_DUPLEX,
+                FONT_SIZE,
+                (255, 255, 0),  # Yellow color
+                FONT_THICKNESS,
+                cv2.LINE_AA,
+            )
+        
+        # Add up/down array annotation for right hand
+        if hand_label == "Right" and right_hand_fingers is not None:
+            finger_names = ["Thumb", "Index", "Middle", "Ring", "Pinky"]
+            finger_status = [f"{name}: {'Up' if up else 'Down'}" for name, up in zip(finger_names, right_hand_fingers)]
+            for i, status_text in enumerate(finger_status):
+                cv2.putText(
+                    annotated_image,
+                    status_text,
+                    (text_x, max(0, text_y) + 25 + i * 20),
+                    cv2.FONT_HERSHEY_DUPLEX,
+                    FONT_SIZE * 0.7,
+                    (255, 255, 0),  # Yellow color
+                    FONT_THICKNESS,
+                    cv2.LINE_AA,
+                )
 
     return annotated_image

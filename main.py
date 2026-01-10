@@ -18,7 +18,7 @@ annotated_image = None
 WRIST = 0
 FINGERTIPS = [8, 12, 16, 20]
 MCP_JOINTS = [5, 9, 13, 17]
-FINGER_BOTTOM_TOP = [(6, 8), (10, 12), (14, 16), (18, 20)]
+FINGER_BOTTOM_TOP = [(7, 8), (11, 12), (15, 16), (19, 20)]
 
 
 
@@ -42,7 +42,7 @@ def finger_spread_left_hand(pts):
 
 def fingers_up_right_hand(pts):
     fingers_up = [False] * 4
-    thumb_up = pts[4][0] > pts[2][0]
+    thumb_up = pts[4][0] > pts[3][0]
 
     for i, (bottom, top) in enumerate(FINGER_BOTTOM_TOP):
         # image-space Y increases downward
@@ -53,10 +53,7 @@ def fingers_up_right_hand(pts):
 
 def draw_landmarks(result: vision.HandLandmarkerResult, output_image: mp.Image, timestamp_ms: int):
     global annotated_image
-    annotated_image = drawing.draw_landmarks_on_image(
-        output_image.numpy_view(), result, flip_horizontal=True
-    )
-    height, width = annotated_image.shape[:2]
+    height, width = output_image.numpy_view().shape[:2]
 
     hand_landmarks_list = getattr(result, "hand_landmarks", []) or []
     handedness_list = getattr(result, "handedness", []) or []
@@ -82,6 +79,11 @@ def draw_landmarks(result: vision.HandLandmarkerResult, output_image: mp.Image, 
         elif hand_label == "Right":
             right_hand_fingers = fingers_up_right_hand(pts)
 
+    annotated_image = drawing.draw_landmarks_on_image(
+        output_image.numpy_view(), result, flip_horizontal=True,
+        left_hand_spread=left_hand_spread, right_hand_fingers=right_hand_fingers
+    )
+    
     print(left_hand_spread)
     print(right_hand_fingers)
 
