@@ -4,9 +4,13 @@ from mediapipe.tasks.python import vision
 import cv2
 import time
 import numpy as np
+import argparse
+import os
+import urllib.parse
 import drawing
 from typing import Sequence, Tuple
 from splitter import separate_4stems, StemMixer
+from youtube import download_youtube_audio_for_stems
 
 model_path = '/Users/mordecai/handwave/hand_landmarker.task'
 BaseOptions = mp.tasks.BaseOptions
@@ -127,12 +131,43 @@ def draw_landmarks(result: vision.HandLandmarkerResult, output_image: mp.Image, 
     print()
 
 
+def is_url(path: str) -> bool:
+    """Check if the given path is a URL"""
+    try:
+        result = urllib.parse.urlparse(path)
+        return all([result.scheme, result.netloc])
+    except Exception:
+        return False
+
+
 def main():
     global mixer, stem_names, annotated_image
     
+    # Parse command line arguments
+    parser = argparse.ArgumentParser(description="Hand gesture-controlled audio stem mixer")
+    parser.add_argument("audio", help="Path to the audio file or YouTube URL to split into stems")
+    args = parser.parse_args()
+    
+    # Check if input is a URL and download if necessary
+    audio_path = args.audio
+    temp_file = None
+    
+    if is_url(args.audio):
+        print(f"Downloading audio from YouTube: {args.audio}")
+        try:
+            audio_path = download_youtube_audio_for_stems(args.audio)
+            temp_file = audio_path  # Track for cleanup
+            print(f"Downloaded to: {audio_path}")
+        except Exception as e:
+            print(f"Error downloading YouTube video: {e}")
+            return
+    elif not os.path.exists(audio_path):
+        print(f"Error: File not found: {audio_path}")
+        return
+    
     # 1) Separate audio into stems
     print("Separating audio into stems (this may take a moment)...")
-    sr, stems = separate_4stems("song.wav", model_name="htdemucs")
+    sr, stems = separate_4stems(audio_path, model_name="htdemucs")
     stem_names = list(stems.keys())  # ["drums", "bass", "other", "vocals"]
     print(f"Stems ready: {stem_names}")
     
@@ -187,6 +222,13 @@ def main():
         mixer.stop_continuous()
         cap.release()
         cv2.destroyAllWindows()
+        # Clean up temporary downloaded file if it was a YouTube URL
+        if temp_file and os.path.exists(temp_file):
+            try:
+                os.remove(temp_file)
+                print(f"Cleaned up temporary file: {temp_file}")
+            except Exception as e:
+                print(f"Warning: Could not delete temporary file {temp_file}: {e}")
         print("Stopped.")
 
 
